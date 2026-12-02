@@ -1,8 +1,14 @@
-# CPU-only PyTorch build: the default Linux wheel bundles CUDA (several GB)
-# and the app never uses a GPU.
+# CPU-only PyTorch: the default Linux wheel bundles CUDA (several GB) and
+# the API never uses a GPU.
 --extra-index-url https://download.pytorch.org/whl/cpu
-streamlit==1.42.0
-pandas==2.2.3
+
+fastapi==0.115.12
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+pydantic-settings==2.8.1
+sqlalchemy==2.0.40
+psycopg[binary]==3.2.6
+
 python-docx==1.1.2
 nltk==3.9.1
 torch==2.6.0

@@ -1,0 +1,196 @@
+.back {
+  padding: 28px 0 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 20px 0 28px;
+}
+
+.titleBlock {
+  display: grid;
+  gap: 10px;
+  max-width: 46rem;
+}
+
+.titleBlock h1 {
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+.message {
+  display: grid;
+  gap: 8px;
+  padding: 48px 0;
+}
+
+.message h1 {
+  font-size: 24px;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------- progress */
+
+.progress {
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  max-width: 720px;
+}
+
+.progressHead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+}
+
+.percent {
+  margin-left: auto;
+  font-weight: 500;
+}
+
+.track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  background: var(--ink);
+  transition: width 400ms ease;
+}
+
+.progress p {
+  font-size: 13px;
+}
+
+.failed {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  max-width: 720px;
+}
+
+/* ------------------------------------------------------------------ tiles */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+}
+
+.tile {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 18px 20px 20px;
+  font-size: 13px;
+}
+
+.tile + .tile {
+  border-left: 1px solid var(--rule);
+}
+
+.tile:first-child {
+  padding-left: 0;
+}
+
+.figure {
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.figureName {
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  padding-top: 6px;
+}
+
+@media (max-width: 860px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tile:nth-child(3) {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .tile:nth-child(n + 3) {
+    border-top: 1px solid var(--rule);
+  }
+}
+
+/* ---------------------------------------------------------------- columns */
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 48px;
+}
+
+@media (max-width: 860px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.footnote {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* --------------------------------------------------------------- skeleton */
+
+.skeletonLine,
+.skeletonTitle {
+  display: block;
+  border-radius: 3px;
+  background: var(--rule);
+}
+
+.skeletonLine {
+  height: 12px;
+}
+
+.skeletonTitle {
+  height: 30px;
+  width: min(520px, 80vw);
+}

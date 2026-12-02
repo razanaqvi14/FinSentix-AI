@@ -1,7 +1,18 @@
+# Python
 __pycache__/
 *.pyc
-.ipynb_checkpoints/
-venv/
+.pytest_cache/
 .venv/
+venv/
+*.db
+
+# Node / Next.js (see also frontend/.gitignore)
+node_modules/
+.next/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Local config
 .env
-a.out
+.env.local

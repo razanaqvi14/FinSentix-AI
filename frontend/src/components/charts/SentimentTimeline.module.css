@@ -1,0 +1,164 @@
+.figure {
+  margin: 0;
+}
+
+.plot {
+  position: relative;
+  width: 100%;
+  min-height: 260px;
+}
+
+.plot svg {
+  display: block;
+  overflow: visible;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.plot svg:focus-visible {
+  outline-offset: 6px;
+}
+
+.grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.baseline {
+  stroke: var(--rule-strong);
+  stroke-width: 1;
+}
+
+.yTick,
+.xTick,
+.markerLabel {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.yTick {
+  text-anchor: end;
+  dominant-baseline: middle;
+}
+
+.xTick {
+  text-anchor: middle;
+}
+
+.marker {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+
+.markerLabel {
+  fill: var(--ink-2);
+}
+
+.dot {
+  opacity: 0.55;
+}
+
+.dot[data-sentiment="Positive"],
+.activeDot[data-sentiment="Positive"] {
+  fill: var(--positive);
+}
+
+.dot[data-sentiment="Negative"],
+.activeDot[data-sentiment="Negative"] {
+  fill: var(--negative);
+}
+
+.dot[data-sentiment="Neutral"],
+.activeDot[data-sentiment="Neutral"] {
+  fill: var(--neutral);
+}
+
+.line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.crosshair {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+
+.activeDot {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.activeAvg {
+  fill: var(--ink);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 2;
+  width: min(320px, 70vw);
+  padding: 10px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+  font-size: 13px;
+  pointer-events: none;
+  display: grid;
+  gap: 6px;
+}
+
+.tooltipHead {
+  font-weight: 500;
+}
+
+.tooltipScores {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tooltipScores > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tooltipText {
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.caption > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legendDots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.legendLine {
+  display: inline-block;
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+}

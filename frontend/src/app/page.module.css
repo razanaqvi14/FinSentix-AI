@@ -1,0 +1,33 @@
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 64px;
+  align-items: start;
+  padding-top: 56px;
+}
+
+.lede {
+  display: grid;
+  gap: 16px;
+  max-width: 34rem;
+}
+
+.lede h1 {
+  font-size: clamp(28px, 3.4vw, 38px);
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.lede p:last-child {
+  font-size: 16px;
+  max-width: 46ch;
+}
+
+@media (max-width: 860px) {
+  .intro {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding-top: 32px;
+  }
+}

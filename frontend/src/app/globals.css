@@ -1,0 +1,270 @@
+/* ------------------------------------------------------------------ tokens */
+
+:root {
+  color-scheme: light;
+
+  --page: #f4f3ee;
+  --surface: #fcfcfb;
+  --ink: #141413;
+  --ink-2: #52514e;
+  --ink-3: #85837c;
+  --rule: #e1e0d9;
+  --rule-strong: #c3c2b7;
+  --hover: rgba(20, 20, 19, 0.04);
+
+  /* Sentiment is a diverging scale: blue and red poles, grey midpoint. */
+  --positive: #2a78d6;
+  --negative: #e34948;
+  --neutral: #c3c2b7;
+  --positive-text: #1c5cab;
+  --negative-text: #b8302f;
+
+  /* Single-series bars (emotions, focus areas). */
+  --bar: #6f6d66;
+
+  --danger: #b8302f;
+  --focus-ring: #2a78d6;
+
+  --font-sans: var(--font-plex-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  --radius: 4px;
+  --content-width: 1180px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --page: #121211;
+    --surface: #1a1a19;
+    --ink: #f0efec;
+    --ink-2: #c3c2b7;
+    --ink-3: #8f8d86;
+    --rule: #2c2c2a;
+    --rule-strong: #45443f;
+    --hover: rgba(240, 239, 236, 0.05);
+
+    --positive: #3987e5;
+    --negative: #e66767;
+    --neutral: #5a5955;
+    --positive-text: #86b6ef;
+    --negative-text: #f09a9a;
+
+    --bar: #a3a198;
+
+    --danger: #f09a9a;
+    --focus-ring: #86b6ef;
+  }
+}
+
+/* -------------------------------------------------------------------- base */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--positive) 25%, transparent);
+}
+
+/* ------------------------------------------------------------- primitives */
+
+.page {
+  width: 100%;
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 0 24px 96px;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.muted {
+  color: var(--ink-2);
+}
+
+.faint {
+  color: var(--ink-3);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.section {
+  border-top: 1px solid var(--ink);
+  padding-top: 14px;
+  margin-top: 48px;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.section-head h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.section-note {
+  font-size: 13px;
+  color: var(--ink-3);
+  max-width: 60ch;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--page);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 120ms ease;
+}
+
+.button:hover {
+  opacity: 0.85;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.button-quiet {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--rule-strong);
+}
+
+.button-quiet:hover {
+  opacity: 1;
+  background: var(--hover);
+  border-color: var(--ink-3);
+}
+
+.button-danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--rule-strong);
+}
+
+.button-danger:hover {
+  opacity: 1;
+  border-color: var(--danger);
+}
+
+.link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 3px;
+}
+
+.link:hover {
+  text-decoration-color: currentColor;
+}
+
+.alert {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  border-left-width: 3px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+  color: var(--ink);
+  font-size: 14px;
+}
+
+/* A dot that sits next to a sentiment label so colour is never the only cue. */
+.swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.swatch[data-sentiment="Positive"] {
+  background: var(--positive);
+}
+
+.swatch[data-sentiment="Negative"] {
+  background: var(--negative);
+}
+
+.swatch[data-sentiment="Neutral"] {
+  background: var(--neutral);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
