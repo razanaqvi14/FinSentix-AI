@@ -34,7 +34,7 @@ CSV_COLUMNS = [
 def require_api_key(request: Request):
     """When API_KEY is set, only callers that send it (the website) get in.
 
-    The API has a public URL on Hugging Face, so without this anyone could
+    The API has a public URL in production, so without this anyone could
     upload files or delete transcripts by calling it directly.
     """
     expected = request.app.state.settings.api_key

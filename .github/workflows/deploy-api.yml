@@ -1,6 +1,7 @@
 name: Deploy API
 
-# Ships backend/ to the Hugging Face Space once CI has passed on master.
+# Ships backend/ to the Oracle Cloud VM once CI has passed on master, rebuilds
+# the container there and waits until the API answers over HTTPS.
 # Can also be started by hand from the Actions tab (Run workflow).
 on:
   workflow_run:
@@ -15,25 +16,79 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy to Hugging Face
+    name: Deploy to Oracle Cloud
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+      ORACLE_USER: ${{ secrets.ORACLE_USER }}
+      ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      API_KEY: ${{ secrets.API_KEY }}
     steps:
+      - name: Check secrets
+        run: |
+          missing=0
+          for name in ORACLE_HOST ORACLE_USER ORACLE_SSH_KEY DATABASE_URL API_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name is missing. Add it under Settings > Secrets and variables > Actions."
+              missing=1
+            fi
+          done
+          exit $missing
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Upload backend to the Space
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_SPACE: ${{ vars.HF_SPACE }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          API_KEY: ${{ secrets.API_KEY }}
-          GITHUB_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Set up SSH
         run: |
-          pip install "huggingface_hub>=0.30,<1"
-          python .github/scripts/deploy_space.py
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$ORACLE_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -T 15 -H "$ORACLE_HOST" >> ~/.ssh/known_hosts
+          echo "SSH=ssh -i $HOME/.ssh/deploy_key -o ServerAliveInterval=30" >> "$GITHUB_ENV"
+
+      - name: Prepare release
+        run: |
+          # 140.238.1.2 -> 140-238-1-2.sslip.io, which resolves back to the IP.
+          API_DOMAIN="$(echo "$ORACLE_HOST" | tr . -).sslip.io"
+          echo "API_DOMAIN=$API_DOMAIN" >> "$GITHUB_ENV"
+
+          mkdir -p release
+          rsync -a --exclude tests --exclude __pycache__ --exclude '*.db' backend release/
+          cp deploy/oracle/docker-compose.yml deploy/oracle/Caddyfile release/
+          umask 077
+          {
+            printf 'DATABASE_URL=%s\n' "$DATABASE_URL"
+            printf 'API_KEY=%s\n' "$API_KEY"
+            printf 'API_DOMAIN=%s\n' "$API_DOMAIN"
+          } > release/.env
+
+      - name: Upload to the server
+        run: rsync -az --delete -e "$SSH" release/ "$ORACLE_USER@$ORACLE_HOST:finsentix/"
+
+      - name: Build and restart
+        run: |
+          $SSH "$ORACLE_USER@$ORACLE_HOST" '
+            set -e
+            cd ~/finsentix
+            chmod 600 .env
+            docker compose up -d --build --remove-orphans
+            docker image prune -f
+          '
+
+      - name: Wait for the API
+        run: |
+          echo "Waiting for https://$API_DOMAIN/api/health (models take a minute to load)"
+          for _ in $(seq 1 40); do
+            if curl -fsS "https://$API_DOMAIN/api/health"; then
+              echo
+              echo "API is up at https://$API_DOMAIN"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::The API didn't come up. On the server, run: cd ~/finsentix && docker compose logs --tail 100"
+          exit 1

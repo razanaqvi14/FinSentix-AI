@@ -13,5 +13,5 @@ python-docx==1.1.2
 nltk==3.9.1
 torch==2.6.0
 transformers==4.48.3
-spacy==3.8.4
+spacy==3.8.7
 https://github.com/explosion/spacy-models/releases/download/en_core_web_md-3.8.0/en_core_web_md-3.8.0-py3-none-any.whl

@@ -1,0 +1,7 @@
+# API_DOMAIN is the VM's IP as an sslip.io name, e.g. 140-238-1-2.sslip.io,
+# which resolves back to the IP. That's enough for Let's Encrypt to issue a
+# real certificate, so no domain purchase is needed.
+{$API_DOMAIN} {
+	encode gzip
+	reverse_proxy api:8000
+}

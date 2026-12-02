@@ -1,7 +1,7 @@
 # Render Blueprint for FinSentix AI: the website only, on the free plan.
 #
-# The API runs on a free Hugging Face Space and the database on Neon's free
-# tier; see docs/deployment.md. Render asks for API_URL and API_KEY when you
+# The API runs on an Oracle Cloud Always Free VM and the database on Neon's
+# free tier; see docs/deployment.md. Render asks for API_URL and API_KEY when you
 # create the Blueprint.
 #
 # Deploys happen automatically on a push to master, but only after the
@@ -18,7 +18,7 @@ services:
     healthCheckPath: /
     autoDeployTrigger: checksPass
     envVars:
-      # https://<hf-username>-finsentix-ai-api.hf.space
+      # https://<vm-ip-with-dashes>.sslip.io, e.g. https://140-238-1-2.sslip.io
       - key: API_URL
         sync: false
       # Same value as the API_KEY GitHub secret.

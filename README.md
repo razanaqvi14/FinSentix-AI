@@ -43,11 +43,12 @@ frontend/
   src/lib/                API client, formatting, aggregations
   Dockerfile
 research/                 original notebooks, data, Power BI report, screenshots
-docs/deployment.md        free deployment: Render + Hugging Face + Neon
+docs/deployment.md        free deployment: Render + Oracle Cloud + Neon
+deploy/oracle/            server setup script, Compose file and Caddy config for the API VM
 docker-compose.yml        full stack locally
 render.yaml               Render Blueprint (website)
 .github/workflows/ci.yml  tests, lint, build and Docker checks
-.github/workflows/deploy-api.yml  ships backend/ to Hugging Face after CI passes
+.github/workflows/deploy-api.yml  ships backend/ to the Oracle VM after CI passes
 ```
 
 ## Running it
@@ -152,7 +153,7 @@ don't match get a clear error instead of a crash.
 
 ## Deployment
 
-Everything runs on free tiers: the website on Render, the API and models on a
-Hugging Face Space, and the database on Neon. Every push to `master` runs CI,
+Everything runs on free tiers: the website on Render, the API and models on an
+Oracle Cloud Always Free VM, and the database on Neon. Every push to `master` runs CI,
 and when it passes both sides redeploy automatically.
 [docs/deployment.md](docs/deployment.md) has the step-by-step setup.
