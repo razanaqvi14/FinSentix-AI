@@ -1,0 +1,5 @@
+[server]
+# Streamlit's file watcher inspects torch.classes on every rerun and crashes
+# ("Tried to instantiate class '__path__._path'"). The app doesn't need
+# live reloading in deployment, so turn the watcher off.
+fileWatcherType = "none"
