@@ -12,6 +12,9 @@ services:
     name: finsentix-web
     runtime: docker
     plan: free
+    # Closest Render region to the Oracle VM in UAE East (Dubai) and to
+    # Pakistan. Can't be changed after the service is created.
+    region: frankfurt
     rootDir: frontend
     dockerfilePath: ./Dockerfile
     dockerContext: .
