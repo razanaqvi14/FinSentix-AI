@@ -19,6 +19,9 @@ async function forward(request: NextRequest, context: RouteContext<"/api/[...pat
 
   const headers = new Headers(request.headers);
   for (const name of DROPPED_REQUEST_HEADERS) headers.delete(name);
+  // The shared secret lives only on the server; browsers never see it.
+  headers.delete("x-api-key");
+  if (process.env.API_KEY) headers.set("x-api-key", process.env.API_KEY);
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const init: RequestInit & { duplex?: "half" } = {

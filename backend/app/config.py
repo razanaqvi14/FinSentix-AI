@@ -19,6 +19,9 @@ class Settings(BaseSettings):
                 return "postgresql+psycopg://" + url[len(prefix) :]
         return url
     max_upload_mb: int = 10
+    # Shared secret the website sends in the X-API-Key header. Leave unset for
+    # local development; set it wherever the API has a public URL.
+    api_key: str | None = None
     # Browser origins allowed to call the API directly. Not needed when the
     # frontend proxies /api through Next.js (the default setup).
     cors_origins: list[str] = ["http://localhost:3000"]

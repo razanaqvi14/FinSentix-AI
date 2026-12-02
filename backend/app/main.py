@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.transcripts import public_router
 from app.api.transcripts import router as transcripts_router
 from app.config import Settings, get_settings
 from app.db import Base, make_engine, make_session_factory
@@ -59,6 +60,7 @@ def create_app(settings: Settings | None = None, analyzer=None, models: ModelReg
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.include_router(public_router)
     app.include_router(transcripts_router)
     return app
 

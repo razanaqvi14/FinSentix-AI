@@ -20,7 +20,7 @@ browser ──► Next.js (frontend/) ──/api/*──► FastAPI (backend/) �
 - **backend/**: FastAPI. Parses uploads, stores transcripts and sentences,
   and runs the models on a single background worker thread. Progress is
   written to the database, and the frontend polls it.
-- **PostgreSQL** in Docker and on Render. Local development without Docker
+- **PostgreSQL** in Docker locally and on Neon in production. Local development without Docker
   uses SQLite.
 
 ## Repository layout
@@ -43,10 +43,11 @@ frontend/
   src/lib/                API client, formatting, aggregations
   Dockerfile
 research/                 original notebooks, data, Power BI report, screenshots
-docs/deployment.md        Render setup
+docs/deployment.md        free deployment: Render + Hugging Face + Neon
 docker-compose.yml        full stack locally
-render.yaml               Render Blueprint
+render.yaml               Render Blueprint (website)
 .github/workflows/ci.yml  tests, lint, build and Docker checks
+.github/workflows/deploy-api.yml  ships backend/ to Hugging Face after CI passes
 ```
 
 ## Running it
@@ -110,6 +111,7 @@ images.
 | `MAX_UPLOAD_MB` | backend | `10` | |
 | `PRELOAD_MODELS` | backend | `true` | Loads models at startup instead of on the first analysis |
 | `CORS_ORIGINS` | backend | `["http://localhost:3000"]` | Only needed if a browser calls the API directly |
+| `API_KEY` | both | unset | Shared secret; when set, the API only accepts requests carrying it |
 | `API_URL` | frontend | `http://localhost:8000` | Read at request time, so one image works everywhere |
 
 ## API
@@ -150,5 +152,7 @@ don't match get a clear error instead of a crash.
 
 ## Deployment
 
-See [docs/deployment.md](docs/deployment.md) for setting up Render, including
-auto-deploys that only go out once CI passes.
+Everything runs on free tiers: the website on Render, the API and models on a
+Hugging Face Space, and the database on Neon. Every push to `master` runs CI,
+and when it passes both sides redeploy automatically.
+[docs/deployment.md](docs/deployment.md) has the step-by-step setup.

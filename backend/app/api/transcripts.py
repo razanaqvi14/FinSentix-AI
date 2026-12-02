@@ -1,6 +1,7 @@
 import csv
 import io
 import re
+import secrets
 import uuid
 from pathlib import Path
 
@@ -30,7 +31,23 @@ CSV_COLUMNS = [
     "Strategic Focus Areas",
 ]
 
-router = APIRouter(prefix="/api")
+def require_api_key(request: Request):
+    """When API_KEY is set, only callers that send it (the website) get in.
+
+    The API has a public URL on Hugging Face, so without this anyone could
+    upload files or delete transcripts by calling it directly.
+    """
+    expected = request.app.state.settings.api_key
+    if not expected:
+        return
+    supplied = request.headers.get("x-api-key", "")
+    if not secrets.compare_digest(supplied.encode(), expected.encode()):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing or wrong API key.")
+
+
+# Health stays open so hosting platforms and uptime checks can reach it.
+public_router = APIRouter(prefix="/api")
+router = APIRouter(prefix="/api", dependencies=[Depends(require_api_key)])
 
 
 def get_session(request: Request):
@@ -66,7 +83,7 @@ def _create_transcript(request, session, file, filename):
     return transcript
 
 
-@router.get("/health", response_model=Health, tags=["meta"])
+@public_router.get("/health", response_model=Health, tags=["meta"])
 def health(request: Request):
     return Health(status="ok", models_loaded=request.app.state.models.loaded)
 

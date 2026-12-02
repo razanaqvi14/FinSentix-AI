@@ -150,6 +150,15 @@ def test_unfinished_analyses_resume_after_restart(tmp_path):
         assert wait_for_analysis(client, transcript_id)["status"] == "done"
 
 
+def test_api_key_is_enforced_when_configured(tmp_path):
+    with make_client(tmp_path, api_key="s3cret") as client:
+        assert client.get("/api/transcripts").status_code == 401
+        assert client.get("/api/transcripts", headers={"X-API-Key": "wrong"}).status_code == 401
+        assert client.get("/api/transcripts", headers={"X-API-Key": "s3cret"}).status_code == 200
+        # Health stays open for platform checks.
+        assert client.get("/api/health").status_code == 200
+
+
 def test_postgres_urls_are_rewritten_for_psycopg():
     from app.config import Settings
 

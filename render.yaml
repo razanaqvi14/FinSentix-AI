@@ -1,53 +1,26 @@
-# Render Blueprint for FinSentix AI.
-# Creates the database, the API and the website in one go.
-# See docs/deployment.md for the step-by-step setup.
+# Render Blueprint for FinSentix AI: the website only, on the free plan.
 #
-# Every service deploys automatically on a push to the default branch, but
-# only after the GitHub Actions checks pass (autoDeployTrigger: checksPass).
-
-databases:
-  - name: finsentix-db
-    plan: basic-256mb
-    region: oregon
-    databaseName: finsentix
-    user: finsentix
-    # No public access; the API reaches it over Render's private network.
-    ipAllowList: []
+# The API runs on a free Hugging Face Space and the database on Neon's free
+# tier; see docs/deployment.md. Render asks for API_URL and API_KEY when you
+# create the Blueprint.
+#
+# Deploys happen automatically on a push to master, but only after the
+# GitHub Actions checks pass (autoDeployTrigger: checksPass).
 
 services:
-  # FastAPI + the NLP models. Private: only the website can reach it.
-  # Needs ~2 GB RAM for the models, so it must be on Standard or larger.
-  - type: pserv
-    name: finsentix-api
-    runtime: docker
-    plan: standard
-    region: oregon
-    rootDir: backend
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
-    autoDeployTrigger: checksPass
-    envVars:
-      - key: DATABASE_URL
-        fromDatabase:
-          name: finsentix-db
-          property: connectionString
-      - key: PORT
-        value: "8000"
-
-  # Next.js website. Proxies /api/* to the private API service.
   - type: web
     name: finsentix-web
     runtime: docker
-    plan: starter
-    region: oregon
+    plan: free
     rootDir: frontend
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /
     autoDeployTrigger: checksPass
     envVars:
+      # https://<hf-username>-finsentix-ai-api.hf.space
       - key: API_URL
-        fromService:
-          type: pserv
-          name: finsentix-api
-          property: hostport
+        sync: false
+      # Same value as the API_KEY GitHub secret.
+      - key: API_KEY
+        sync: false
