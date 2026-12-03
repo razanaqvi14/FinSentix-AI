@@ -1,3 +1,0 @@
-# Shell scripts run on Linux servers; keep LF line endings even on Windows.
-*.sh text eol=lf
-Caddyfile text eol=lf

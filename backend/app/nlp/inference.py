@@ -1,20 +1,38 @@
-"""Sentiment, emotion and focus-area models."""
+"""Sentiment, emotion and focus-area models.
 
+FinBERT and the emotion model run as mostly-int8 ONNX files on onnxruntime
+(made by scripts/export_models.py). Each model is loaded only for its own
+stage of an analysis and dropped afterwards, so only one is in memory at a
+time. Together that keeps the API within Render's free 512 MB.
+"""
+
+import gc
+import json
+import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
+import numpy as np
+import onnxruntime as ort
 import spacy
-import torch
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
+from tokenizers import Tokenizer
 
 from app.nlp.cleaning import trim_stopwords
 
-SENTIMENT_MODEL_NAME = "ProsusAI/finbert"
-EMOTION_MODEL_NAME = "j-hartmann/emotion-english-distilroberta-base"
-SPACY_MODEL_NAME = "en_core_web_md"
+# Where export_models.py put the models. The Docker image sets MODELS_DIR;
+# outside Docker it defaults to backend/models.
+MODELS_DIR = Path(os.environ.get("MODELS_DIR", Path(__file__).resolve().parents[2] / "models"))
+SPACY_MODEL_NAME = "en_core_web_sm"
+# Only the entity recognizer is used; skipping the rest saves memory and time.
+SPACY_UNUSED_PIPES = ["tagger", "parser", "attribute_ruler", "lemmatizer", "senter"]
 
-BATCH_SIZE = 32
+# Small batches keep peak memory low: one long statement pads its whole batch.
+BATCH_SIZE = 8
+# Render's free plan has a fraction of one CPU, where extra threads only add
+# overhead. Raise it when running on a bigger machine.
+INFERENCE_THREADS = int(os.environ.get("INFERENCE_THREADS", "1"))
 
 RELEVANT_ENTITIES = {
     "ORG",
@@ -38,20 +56,26 @@ ProgressCallback = Callable[[float, str], None]
 
 @dataclass
 class Classifier:
-    tokenizer: object
-    model: object
-
-    @property
-    def labels(self):
-        config = self.model.config
-        return [config.id2label[i] for i in range(config.num_labels)]
+    session: ort.InferenceSession
+    tokenizer: Tokenizer
+    labels: list[str]
+    input_names: set[str]
 
 
 @dataclass
 class Models:
-    sentiment: Classifier
-    emotion: Classifier
-    ner: object
+    """Where the models live. Each method loads a fresh copy."""
+
+    directory: Path
+
+    def sentiment(self):
+        return _load_classifier(self.directory / "sentiment")
+
+    def emotion(self):
+        return _load_classifier(self.directory / "emotion")
+
+    def ner(self):
+        return spacy.load(SPACY_MODEL_NAME, exclude=SPACY_UNUSED_PIPES)
 
 
 @dataclass
@@ -63,23 +87,40 @@ class StatementAnalysis:
     focus_areas: list[str]
 
 
-def _load_classifier(name):
-    tokenizer = AutoTokenizer.from_pretrained(name)
-    model = AutoModelForSequenceClassification.from_pretrained(name)
-    model.eval()
-    return Classifier(tokenizer, model)
+def _load_classifier(directory):
+    meta = json.loads((directory / "meta.json").read_text())
+    tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
+    tokenizer.enable_truncation(meta["max_length"])
+    tokenizer.enable_padding(pad_id=meta["pad_id"], pad_token=meta["pad_token"])
 
-
-def load_models():
-    return Models(
-        sentiment=_load_classifier(SENTIMENT_MODEL_NAME),
-        emotion=_load_classifier(EMOTION_MODEL_NAME),
-        ner=spacy.load(SPACY_MODEL_NAME),
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = INFERENCE_THREADS
+    options.inter_op_num_threads = 1
+    # The arena keeps memory from the largest batch for good; without it,
+    # memory goes back after each batch.
+    options.enable_cpu_mem_arena = False
+    session = ort.InferenceSession(
+        str(directory / "model.onnx"), options, providers=["CPUExecutionProvider"]
+    )
+    return Classifier(
+        session=session,
+        tokenizer=tokenizer,
+        labels=meta["labels"],
+        input_names={i.name for i in session.get_inputs()},
     )
 
 
+def load_models(models_dir=MODELS_DIR):
+    models_dir = Path(models_dir)
+    if not (models_dir / "sentiment" / "model.onnx").exists():
+        raise FileNotFoundError(
+            f"No models in {models_dir}. Run: python scripts/export_models.py {models_dir}"
+        )
+    return Models(models_dir)
+
+
 class ModelRegistry:
-    """Loads the models once, on first use, and shares them across threads."""
+    """Checks the models once, on first use, and shares them across threads."""
 
     def __init__(self, loader=load_models):
         self._loader = loader
@@ -106,20 +147,30 @@ def _span_reporter(progress, span, message):
     return report
 
 
+def _softmax(logits):
+    exp = np.exp(logits - logits.max(axis=-1, keepdims=True))
+    return exp / exp.sum(axis=-1, keepdims=True)
+
+
 def _predict_probabilities(classifier, texts, report):
-    """Class probabilities per text, computed in batches to bound memory."""
-    batches = []
-    with torch.no_grad():
-        for start in range(0, len(texts), BATCH_SIZE):
-            inputs = classifier.tokenizer(
-                texts[start : start + BATCH_SIZE],
-                return_tensors="pt",
-                padding=True,
-                truncation=True,
-            )
-            batches.append(torch.softmax(classifier.model(**inputs).logits, dim=-1))
-            report(min(start + BATCH_SIZE, len(texts)) / len(texts))
-    return torch.cat(batches)
+    """Class probabilities per text, one row per text in the original order."""
+    # Batching texts of similar length means far less padding, which is most
+    # of the speed-up on a slow CPU.
+    order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
+    probabilities = np.empty((len(texts), len(classifier.labels)), dtype=np.float32)
+    for start in range(0, len(order), BATCH_SIZE):
+        batch = order[start : start + BATCH_SIZE]
+        encodings = classifier.tokenizer.encode_batch([texts[i] for i in batch])
+        inputs = {
+            "input_ids": np.array([e.ids for e in encodings], dtype=np.int64),
+            "attention_mask": np.array([e.attention_mask for e in encodings], dtype=np.int64),
+            "token_type_ids": np.array([e.type_ids for e in encodings], dtype=np.int64),
+        }
+        inputs = {name: value for name, value in inputs.items() if name in classifier.input_names}
+        (logits,) = classifier.session.run(["logits"], inputs)
+        probabilities[batch] = _softmax(logits)
+        report(min(start + BATCH_SIZE, len(texts)) / len(texts))
+    return probabilities
 
 
 def _focus_areas(doc):
@@ -137,34 +188,40 @@ def analyze_statements(texts, models, progress: ProgressCallback | None = None):
 
     report = _span_reporter(progress, _SENTIMENT_SPAN, "Scoring sentiment")
     report(0.0)
-    probabilities = _predict_probabilities(models.sentiment, texts, report)
-    names = [name.lower() for name in models.sentiment.labels]
-    confidence, predicted = probabilities.max(dim=-1)
+    classifier = models.sentiment()
+    probabilities = _predict_probabilities(classifier, texts, report)
+    names = [name.lower() for name in classifier.labels]
+    confidences = probabilities.max(axis=-1)
     scores = probabilities[:, names.index("positive")] - probabilities[:, names.index("negative")]
-    sentiments = [names[i].capitalize() for i in predicted.tolist()]
+    sentiments = [names[i].capitalize() for i in probabilities.argmax(axis=-1)]
+    del classifier
+    gc.collect()
 
     report = _span_reporter(progress, _EMOTION_SPAN, "Detecting emotions")
     report(0.0)
-    probabilities = _predict_probabilities(models.emotion, texts, report)
-    names = models.emotion.labels
-    emotions = [names[i] for i in probabilities.argmax(dim=-1).tolist()]
+    classifier = models.emotion()
+    probabilities = _predict_probabilities(classifier, texts, report)
+    names = classifier.labels
+    emotions = [names[i] for i in probabilities.argmax(axis=-1)]
+    del classifier
+    gc.collect()
 
     report = _span_reporter(progress, _FOCUS_SPAN, "Extracting focus areas")
     report(0.0)
     focus_areas = []
-    for doc in models.ner.pipe(texts, batch_size=BATCH_SIZE):
+    for doc in models.ner().pipe(texts, batch_size=BATCH_SIZE):
         focus_areas.append(_focus_areas(doc))
         report(len(focus_areas) / len(texts))
 
     return [
         StatementAnalysis(
             sentiment=sentiment,
-            confidence=conf,
-            score=score,
+            confidence=float(confidence),
+            score=float(score),
             emotion=emotion,
             focus_areas=areas,
         )
-        for sentiment, conf, score, emotion, areas in zip(
-            sentiments, confidence.tolist(), scores.tolist(), emotions, focus_areas
+        for sentiment, confidence, score, emotion, areas in zip(
+            sentiments, confidences, scores, emotions, focus_areas
         )
     ]

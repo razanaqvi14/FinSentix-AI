@@ -1,19 +1,37 @@
-# Render Blueprint for FinSentix AI: the website only, on the free plan.
-#
-# The API runs on an Oracle Cloud Always Free VM and the database on Neon's
-# free tier; see docs/deployment.md. Render asks for API_URL and API_KEY when you
-# create the Blueprint.
+# Render Blueprint for FinSentix AI: the API and the website, both on the
+# free plan. The database is on Neon's free tier; see docs/deployment.md.
 #
 # Deploys happen automatically on a push to master, but only after the
 # GitHub Actions checks pass (autoDeployTrigger: checksPass).
+#
+# Both services sit in Frankfurt, close to Pakistan. Put the Neon database in
+# the same area (AWS Europe Central, Frankfurt). Regions can't be changed
+# after a service is created.
 
 services:
+  - type: web
+    name: finsentix-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      # Neon connection string (postgresql://...?sslmode=require).
+      - key: DATABASE_URL
+        sync: false
+      # Shared secret between the website and the API. Render makes one up;
+      # the website below reads the same value.
+      - key: API_KEY
+        generateValue: true
+
   - type: web
     name: finsentix-web
     runtime: docker
     plan: free
-    # Closest Render region to the Oracle VM in UAE East (Dubai) and to
-    # Pakistan. Can't be changed after the service is created.
     region: frankfurt
     rootDir: frontend
     dockerfilePath: ./Dockerfile
@@ -21,9 +39,12 @@ services:
     healthCheckPath: /
     autoDeployTrigger: checksPass
     envVars:
-      # https://<vm-ip-with-dashes>.sslip.io, e.g. https://140-238-1-2.sslip.io
+      # The API's public address, e.g. https://finsentix-api.onrender.com
+      # (no trailing slash). Render shows it on the finsentix-api page.
       - key: API_URL
         sync: false
-      # Same value as the API_KEY GitHub secret.
       - key: API_KEY
-        sync: false
+        fromService:
+          type: web
+          name: finsentix-api
+          envVarKey: API_KEY

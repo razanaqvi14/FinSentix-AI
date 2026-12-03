@@ -41,6 +41,12 @@ def test_sample_analysis_end_to_end(client):
     history = client.get("/api/transcripts").json()
     assert [t["id"] for t in history] == [body["id"]]
 
+    # Asking again reuses the finished analysis instead of starting over.
+    again = client.post("/api/transcripts/sample")
+    assert again.status_code == 200
+    assert again.json()["id"] == body["id"]
+    assert len(client.get("/api/transcripts").json()) == 1
+
 
 def test_upload_and_csv_export(client):
     created = upload(client, docx_file(SMALL_TRANSCRIPT))

@@ -15,6 +15,11 @@ browser ──► Next.js (frontend/) ──/api/*──► FastAPI (backend/) �
                                                    DistilRoBERTa emotions, spaCy
 ```
 
+The two transformer models run as int8 ONNX files on onnxruntime rather than
+PyTorch. That cuts the API's memory from about 1.4 GB to under 512 MB, so it
+fits on Render's free plan, with results that match the original models on
+almost every sentence (see [docs/deployment.md](docs/deployment.md)).
+
 - **frontend/**: Next.js 16 app. It serves the UI and forwards `/api/*` to
   the backend, so the browser only ever talks to one origin.
 - **backend/**: FastAPI. Parses uploads, stores transcripts and sentences,
@@ -31,10 +36,11 @@ backend/
     api/transcripts.py    HTTP routes
     nlp/parsing.py        .docx → speaker-attributed sentences
     nlp/cleaning.py       filler-word removal used to drop trivial sentences
-    nlp/inference.py      sentiment, emotion and entity models
+    nlp/inference.py      sentiment, emotion and entity models (onnxruntime)
     services/analysis.py  background analysis worker
     models.py, schemas.py database tables and API shapes
     sample/               the Apple Q1 2025 transcript used by "try the sample"
+  scripts/export_models.py  Hugging Face models → int8 ONNX (runs at image build)
   tests/
   Dockerfile
 frontend/
@@ -43,12 +49,10 @@ frontend/
   src/lib/                API client, formatting, aggregations
   Dockerfile
 research/                 original notebooks, data, Power BI report, screenshots
-docs/deployment.md        free deployment: Render + Oracle Cloud + Neon
-deploy/oracle/            server setup script, Compose file and Caddy config for the API VM
+docs/deployment.md        free deployment: Render + Neon
 docker-compose.yml        full stack locally
-render.yaml               Render Blueprint (website)
+render.yaml               Render Blueprint (API and website)
 .github/workflows/ci.yml  tests, lint, build and Docker checks
-.github/workflows/deploy-api.yml  ships backend/ to the Oracle VM after CI passes
 ```
 
 ## Running it
@@ -60,8 +64,8 @@ docker compose up --build
 ```
 
 Then open http://localhost:3000. The first build takes a while because the
-backend image downloads the models (about 750 MB). Later builds reuse that
-layer.
+backend image downloads the models and converts them to ONNX. Later builds
+reuse that layer.
 
 ### Without Docker
 
@@ -74,12 +78,13 @@ cd backend
 python -m venv .venv
 .venv/Scripts/activate        # Windows; use `source .venv/bin/activate` elsewhere
 pip install -r requirements-dev.txt
+pip install -r requirements-export.txt     # once, only for the next line
+python scripts/export_models.py models     # writes backend/models/
 uvicorn app.main:app --reload --port 8000
 ```
 
 This uses SQLite (`backend/local.db`). To use Postgres instead, copy
-`.env.example` to `.env` and set `DATABASE_URL`. The models download on
-first use and are cached by Hugging Face.
+`.env.example` to `.env` and set `DATABASE_URL`.
 
 Frontend, in a second terminal:
 
@@ -96,7 +101,7 @@ Open http://localhost:3000. The frontend expects the API at
 
 ```bash
 cd backend && python -m pytest          # API and parsing tests, uses a fake model
-RUN_MODEL_TESTS=1 python -m pytest      # also runs the real models (slow)
+RUN_MODEL_TESTS=1 python -m pytest      # also runs the real models (needs backend/models)
 
 cd frontend && npm run lint && npm run typecheck && npm run build
 ```
@@ -111,6 +116,8 @@ images.
 | `DATABASE_URL` | backend | `sqlite:///./local.db` | `postgres://` URLs are accepted as-is |
 | `MAX_UPLOAD_MB` | backend | `10` | |
 | `PRELOAD_MODELS` | backend | `true` | Loads models at startup instead of on the first analysis |
+| `MODELS_DIR` | backend | `backend/models` | Where the ONNX models are; the image sets `/opt/models/onnx` |
+| `INFERENCE_THREADS` | backend | `1` | CPU threads per model; 1 suits Render's free plan |
 | `CORS_ORIGINS` | backend | `["http://localhost:3000"]` | Only needed if a browser calls the API directly |
 | `API_KEY` | both | unset | Shared secret; when set, the API only accepts requests carrying it |
 | `API_URL` | frontend | `http://localhost:8000` | Read at request time, so one image works everywhere |
@@ -153,7 +160,7 @@ don't match get a clear error instead of a crash.
 
 ## Deployment
 
-Everything runs on free tiers: the website on Render, the API and models on an
-Oracle Cloud Always Free VM, and the database on Neon. Every push to `master` runs CI,
-and when it passes both sides redeploy automatically.
+Everything runs on free tiers with no card: the API and the website as two
+free Render web services, and the database on Neon. Every push to `master`
+runs CI, and when it passes Render redeploys both services.
 [docs/deployment.md](docs/deployment.md) has the step-by-step setup.

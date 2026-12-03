@@ -6,3 +6,4 @@ local.db
 .env
 .venv/
 venv/
+models/

@@ -190,9 +190,9 @@ function Progress({ transcript }: { transcript: TranscriptSummary }) {
         <div className={styles.fill} style={{ width: `${percent}%` }} />
       </div>
       <p className="faint">
-        Three models run over all {transcript.statement_count} sentences on the CPU, which takes a
-        minute or two for a typical call. You can leave this page; the analysis keeps going and
-        shows up in your history.
+        Three models run over all {transcript.statement_count} sentences on a small free-tier CPU,
+        so a long call can take up to half an hour. Keeping this page open keeps the server awake;
+        the finished analysis also shows up in your history.
       </p>
     </section>
   );

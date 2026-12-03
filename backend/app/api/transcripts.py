@@ -15,6 +15,7 @@ from app.nlp.parsing import TranscriptFormatError, parse_transcript
 from app.schemas import Health, StatementOut, TranscriptSummary
 
 SAMPLE_PATH = Path(__file__).resolve().parent.parent / "sample" / "apple-q1-2025.docx"
+SAMPLE_FILENAME = "sample-transcript.docx"
 DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 HISTORY_LIMIT = 200
 
@@ -135,8 +136,25 @@ def upload_transcript(
     status_code=status.HTTP_201_CREATED,
     tags=["transcripts"],
 )
-def analyze_sample(request: Request, session: Session = Depends(get_session)):
-    return _create_transcript(request, session, SAMPLE_PATH, "sample-transcript.docx")
+def analyze_sample(
+    request: Request, response: Response, session: Session = Depends(get_session)
+):
+    # The sample never changes, so reuse an analysis that's finished or still
+    # running. On a slow free-tier CPU a fresh run takes many minutes; this way
+    # only the first visitor waits.
+    existing = session.scalars(
+        select(Transcript)
+        .where(
+            Transcript.filename == SAMPLE_FILENAME,
+            Transcript.status != TranscriptStatus.FAILED,
+        )
+        .order_by(Transcript.created_at.desc())
+        .limit(1)
+    ).first()
+    if existing is not None:
+        response.status_code = status.HTTP_200_OK
+        return existing
+    return _create_transcript(request, session, SAMPLE_PATH, SAMPLE_FILENAME)
 
 
 @router.get(
