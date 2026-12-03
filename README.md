@@ -130,7 +130,7 @@ Interactive docs are at `http://localhost:8000/docs` when the backend runs.
 |---|---|---|
 | `GET` | `/api/transcripts` | History, newest first |
 | `POST` | `/api/transcripts` | Upload a .docx (`multipart/form-data`, field `file`) |
-| `POST` | `/api/transcripts/sample` | Analyse the bundled Apple transcript |
+| `POST` | `/api/transcripts/sample` | Analyse the bundled Apple transcript, or return the existing analysis of it |
 | `GET` | `/api/transcripts/{id}` | Status, progress and summary counts |
 | `GET` | `/api/transcripts/{id}/statements` | Every sentence with its scores |
 | `GET` | `/api/transcripts/{id}/export.csv` | CSV with the same columns the old Power BI report used |
